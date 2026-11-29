@@ -30,12 +30,40 @@ namespace DisenchantXpPatch
         }
     };
 
+    inline RE::EnchantmentItem* GetItemEnchantment(RE::InventoryEntryData* item)
+    {
+        if (!item || !item->object) {
+            return nullptr;
+        }
+
+        if (auto* enchantable = item->object->As<RE::TESEnchantableForm>(); enchantable && enchantable->formEnchanting) {
+            return enchantable->formEnchanting;
+        }
+
+        if (item->extraLists) {
+            for (auto* extraList : *item->extraLists) {
+                if (extraList) {
+                    if (auto* extraEnch = extraList->GetByType<RE::ExtraEnchantment>(); extraEnch && extraEnch->enchantment) {
+                        return extraEnch->enchantment;
+                    }
+                }
+            }
+        }
+
+        return nullptr;
+    }
+
     void AddDisenchantSkill(RE::PlayerCharacter* player, RE::ActorValue actorVal, float fAmount, RE::InventoryEntryData* item)
     {
-        if (item && (item->object->GetFormType() == RE::FormType::Weapon)) {
-            auto* weapon      = item->object->As<RE::TESObjectWEAP>();
-            auto* baseEnchant = weapon->formEnchanting->data.baseEnchantment;
+        if (!item || !item->object) {
+            player->AddSkillExperience(actorVal, fAmount);
+            return;
+        }
 
+        auto* enchantment = GetItemEnchantment(item);
+        auto* baseEnchant = enchantment ? (enchantment->data.baseEnchantment ? enchantment->data.baseEnchantment : enchantment) : nullptr;
+
+        if (item->object->GetFormType() == RE::FormType::Weapon) {
             float xpAmount = 1.0f;
             if (baseEnchant) {
                 std::int32_t cost = baseEnchant->data.costOverride;
@@ -46,24 +74,20 @@ namespace DisenchantXpPatch
 
             player->AddSkillExperience(actorVal, xpAmount);
         }
+        else if (item->object->As<RE::TESEnchantableForm>()) {
+            float xpAmount = 1.0f;
+            if (baseEnchant) {
+                std::int32_t cost = baseEnchant->data.costOverride;
+                xpAmount          = cost * Settings::fDisenchantingArmorExpMult;
+            }
+
+            logger::debug("Disenchant armor: Adding {} xp", xpAmount);
+
+            player->AddSkillExperience(actorVal, xpAmount);
+        }
         else {
-            auto* form = item->object->As<RE::TESEnchantableForm>();
-            if (form) {
-                auto* baseEnchant = form->formEnchanting->data.baseEnchantment;
-                float xpAmount    = 1.0f;
-                if (baseEnchant) {
-                    std::int32_t cost = baseEnchant->data.costOverride;
-                    xpAmount          = cost * Settings::fDisenchantingArmorExpMult;
-                }
-
-                logger::debug("Disenchant armor: Adding {} xp", xpAmount);
-
-                player->AddSkillExperience(actorVal, xpAmount);
-            }
-            else {
-                logger::debug("Not weapon or armor");
-                player->AddSkillExperience(actorVal, fAmount);
-            }
+            logger::debug("Not weapon or armor");
+            player->AddSkillExperience(actorVal, fAmount);
         }
     }
 
