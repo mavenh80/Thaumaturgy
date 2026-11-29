@@ -18,13 +18,20 @@ jobs:
       - name: Setup MSVC Developer Command Prompt
         uses: ilammy/msvc-dev-cmd@v1
 
+      - name: Update vcpkg baseline to current runner vcpkg
+        run: |
+          $latestCommit = git -C C:\vcpkg rev-parse HEAD
+          Write-Host "Using vcpkg commit: $latestCommit"
+          (Get-Content vcpkg.json) -replace '"builtin-baseline":\s*"[a-f0-9]+"', "`"builtin-baseline`": `"$latestCommit`"" | Set-Content vcpkg.json
+          "VCPKG_COMMIT=$latestCommit" >> $env:GITHUB_ENV
+
       - name: Setup vcpkg
         uses: lukka/run-vcpkg@v11
         with:
-          vcpkgGitCommitId: '294f76666c3000630d828703e675814c05a4fd43'
+          vcpkgGitCommitId: ${{ env.VCPKG_COMMIT }}
 
       - name: Configure CMake
-        run: cmake --preset build-release-msvc
+        run: cmake --preset build-release-msvc -DCMAKE_MAKE_PROGRAM="C:/Program Files/Microsoft Visual Studio/18/Enterprise/Common7/IDE/CommonExtensions/Microsoft/CMake/Ninja/ninja.exe"
 
       - name: Build DLL
         run: cmake --build --preset release-msvc
