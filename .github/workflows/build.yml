@@ -20,15 +20,13 @@ jobs:
 
       - name: Setup vcpkg
         uses: lukka/run-vcpkg@v11
-        with:
-          vcpkgGitCommitId: 'a34c873a9717a888f58dc05268dea15592c2f0ff'
 
       - name: Configure CMake
         run: |
           cmake -B build -S . -G "Ninja" `
             -DCMAKE_BUILD_TYPE=Release `
             -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" `
-            -DVCPKG_TARGET_TRIPLET=x64-windows-static-md
+            -DVCPKG_TARGET_TRIPLET=x64-windows-static
 
       - name: Build DLL
         run: cmake --build build --config Release
@@ -37,4 +35,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Thaumaturgy-DLL
-          path: build/**/Thaumaturgy.dll
+          path: |
+            contrib/**/Thaumaturgy.dll
+            contrib/**/Thaumaturgy.pdb
